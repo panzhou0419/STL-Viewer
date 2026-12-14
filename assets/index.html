@@ -1,0 +1,12 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>形览 STL</title><link rel="stylesheet" href="style.css">
+<header><div class="brand"><b class="logo">⬡</b><strong>形览 <small>STL</small></strong></div><label class="import">＋ 导入 STL<input id="files" type="file" accept=".stl" multiple></label></header>
+<main><section class="viewport"><canvas id="canvas" aria-label="三维模型视图"></canvas><div class="view-label"><i></i>三维视图</div><div class="fit"><button id="center">居中</button> <button id="fit">⛶ 全部入镜</button></div><div class="orientation">
+  <button id="directions" aria-expanded="false" aria-controls="direction-menu" aria-label="选择视图方向">
+    <svg id="cube" viewBox="-45 -45 90 90" aria-hidden="true"></svg>
+    <span>方向 ▾</span>
+  </button>
+  <div id="direction-menu" role="group" aria-label="视图方向" hidden></div>
+</div><div class="hint">拖动旋转 · 双指缩放和平移</div></section>
+<section class="panel"><div class="line"><h1>场景模型 <span id="count"></span></h1><select id="layout" aria-label="模型排列"><option value="original">原始位置</option><option value="spread">并排查看</option></select></div><div id="list"></div><p id="status" role="status"></p></section></main>
+<script src="mesh.js"></script><script src="viewer.js"></script></html>
