@@ -115,11 +115,26 @@ public final class ViewerActivity extends Activity {
         view = new WebView(this);
         view.addJavascriptInterface(bridge, "StlInput");
         view.getSettings().setJavaScriptEnabled(true);
-        view.getSettings().setAllowFileAccess(true);
+        view.getSettings().setAllowFileAccess(false);
         view.getSettings().setAllowContentAccess(true);
         view.setWebViewClient(new WebViewClient() {
+            @Override public WebResourceResponse shouldInterceptRequest(WebView w, WebResourceRequest r) {
+                Uri uri = r.getUrl();
+                String path = uri.getPath();
+                if ("https".equals(uri.getScheme()) && "appassets.androidplatform.net".equals(uri.getHost())
+                        && path != null && path.matches("/(?:vendor/)?[a-zA-Z0-9._-]+")) {
+                    String mime = path.endsWith(".js") ? "application/javascript" :
+                            path.endsWith(".wasm") ? "application/wasm" :
+                            path.endsWith(".css") ? "text/css" : "text/html";
+                    try {
+                        return new WebResourceResponse(mime, path.endsWith(".wasm") ? null : "UTF-8",
+                                getAssets().open(path.substring(1)));
+                    } catch (IOException ignored) { }
+                }
+                return super.shouldInterceptRequest(w,r);
+            }
             @Override public void onPageFinished(WebView w, String url) {
-                ready = "file:///android_asset/index.html".equals(url);
+                ready = "https://appassets.androidplatform.net/index.html".equals(url);
                 dispatchFiles();
             }
             @Override public boolean shouldOverrideUrlLoading(WebView w, WebResourceRequest r) { return true; }
@@ -139,7 +154,7 @@ public final class ViewerActivity extends Activity {
         });
         setContentView(view);
         receive(getIntent());
-        view.loadUrl("file:///android_asset/index.html");
+        view.loadUrl("https://appassets.androidplatform.net/index.html");
     }
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);

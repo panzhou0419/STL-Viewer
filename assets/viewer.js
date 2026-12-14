@@ -125,10 +125,43 @@ function refresh(){
   }
   frame();
 }
-function importBuffer(buf,name){
-      const mesh=parseSTL(buf);
-      if(mesh.count+models.reduce((s,m)=>s+(m.demo?0:m.count),0)>maxTriangles)throw Error('场景最多支持 60 万个三角面');
-      add(mesh,name);models.filter(m=>m.demo).forEach(remove);refresh();
+const sidecarExtensions=new Set(['bin','mtl','png','jpg','jpeg','webp','ktx','ktx2','dds','tga','bmp']);
+const extension=name=>name.split('.').pop().toLowerCase();
+async function asset(path,binary=false){
+  const res=await fetch(path);
+  if(!res.ok)throw Error('无法加载离线解析器');
+  return binary?res.arrayBuffer():res.text();
+}
+async function convertModel(name,buf,extras,limit){
+  const cad=['step','stp','iges','igs','brep','brp'].includes(extension(name));
+  const engine=cad?'occt-import-js':'assimpjs';
+  const base='vendor/'+engine;
+  const [geometry,library,adapter,wasm]=await Promise.all([
+    asset('geometry.js'),asset(base+'.js'),asset('imports-worker.js'),asset(base+'.wasm',true)
+  ]);
+  const url=URL.createObjectURL(new Blob([geometry,'\n',library,'\n',adapter],{type:'text/javascript'}));
+  let worker;
+  try{
+    worker=new Worker(url);
+    return await new Promise((ok,fail)=>{
+      const timer=setTimeout(()=>fail(Error('转换超时，请简化模型后重试')),120000);
+      worker.onmessage=e=>{clearTimeout(timer);e.data.error?fail(Error(e.data.error)):ok(e.data.positions);};
+      worker.onerror=()=>{clearTimeout(timer);fail(Error('无法运行模型解析器，请更新系统 WebView 或简化模型'));};
+      worker.postMessage({name,buf,extras,limit,wasm},[buf,wasm]);
+    });
+  }finally{if(worker)worker.terminate();URL.revokeObjectURL(url);}
+}
+function remainingFaces(){
+  return maxTriangles-models.reduce((sum,m)=>sum+(m.demo?0:m.count),0);
+}
+async function importBuffer(buf,name,extras=[]){
+  const ext=extension(name),limit=remainingFaces();
+  let mesh;
+  if(ext==='stl')mesh=parseSTL(buf);
+  else if(ext==='3mf')mesh=makeMesh(read3mf(buf,limit));
+  else mesh=makeMesh(await convertModel(name,buf,extras,limit));
+  if(mesh.count>remainingFaces())throw Error('场景最多支持 60 万个三角面');
+  add(mesh,name);models.filter(m=>m.demo).forEach(remove);refresh();
 }
 // Android supplies one bounded chunk per call so large models never cross the bridge as one string.
 let externalWork=Promise.resolve();
@@ -150,7 +183,7 @@ function openExternal(token,name){
         const reader=new FileReader();reader.onload=()=>ok(reader.result);reader.onerror=()=>fail(Error('读取失败'));
         reader.readAsArrayBuffer(new Blob(parts));
       });
-      importBuffer(buf,name);$('status').textContent='';
+      await importBuffer(buf,name);$('status').textContent='';
     }catch(err){$('status').textContent=name+'：'+err.message;}
     finally{StlInput.close(token);}
   });
@@ -158,14 +191,27 @@ function openExternal(token,name){
 $('center').onclick=()=>{pan=[0,0];draw();};
 $('files').onchange=async e=>{
   const input=e.target,files=Array.from(input.files),errors=[];input.value='';input.disabled=true;
-  try {for(const f of files){
-    $('status').textContent='正在读取 '+f.name;
-    try{
-      if(f.size>64*1024*1024)throw Error('文件超过 64 MB');
-      const buf=await new Promise((ok,fail)=>{const reader=new FileReader();reader.onload=()=>ok(reader.result);reader.onerror=()=>fail(Error('读取失败'));reader.readAsArrayBuffer(f);});
-      importBuffer(buf,f.name);
-    }catch(err){errors.push(f.name+'：'+err.message);}
-  }}finally{input.disabled=false;$('status').textContent=errors.join('\n');}
+  const readFile=f=>new Promise((ok,fail)=>{
+    const reader=new FileReader();reader.onload=()=>ok(reader.result);reader.onerror=()=>fail(Error('读取失败'));reader.readAsArrayBuffer(f);
+  });
+  const extras=[], mains=files.filter(f=>!sidecarExtensions.has(extension(f.name)));
+  try {
+    let extraBytes=0;
+    for(const f of files.filter(f=>sidecarExtensions.has(extension(f.name)))){
+      extraBytes+=f.size;
+      if(extraBytes>64*1024*1024)throw Error('配套文件合计超过 64 MiB');
+      extras.push({name:f.name,buf:await readFile(f)});
+    }
+    if(!mains.length)throw Error('请同时选择主模型文件');
+    for(const f of mains){
+      $('status').textContent='正在读取 '+f.name;
+      try{
+        if(f.size>64*1024*1024)throw Error('文件超过 64 MiB');
+        await importBuffer(await readFile(f),f.name,extras);
+      }catch(err){errors.push(f.name+'：'+err.message);}
+    }
+  }catch(err){errors.push(err.message);}
+  finally{input.disabled=false;$('status').textContent=errors.join('\n');}
 };
 $('fit').onclick=frame;$('layout').onchange=frame;
 const points=new Map(),clampZoom=z=>Math.max(.05,Math.min(50,z));

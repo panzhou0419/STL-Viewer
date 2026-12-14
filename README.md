@@ -2,17 +2,29 @@
 
 做这个查看器，主要是因为我想在手机上打开 STL 文件时不用看广告。
 
-形览 STL 是一款离线 Android 三维模型查看器。它支持文本和二进制 STL，可以把多个零件放进同一场景，按原始坐标查看装配关系，也可以并排对比模型。
+形览 STL 是一款离线 Android 三维模型查看器。它支持文本和二进制 STL，也可读取 3MF、常见网格与 CAD 交换格式。可以把多个零件放进同一场景，按原始坐标查看装配关系，也可以并排对比模型。
 
 ## 下载与安装
 
 在 Android 8.0 或更高版本的手机上，点下面的链接下载 APK，然后打开文件并按系统提示安装。
 
-[下载形览 STL 1.2 APK](https://raw.githubusercontent.com/panzhou0419/STL-Viewer/main/STLView-1.2.apk) · [查看版本说明](https://github.com/panzhou0419/STL-Viewer/releases/tag/v1.2)
+[下载形览 STL 1.3 APK](https://raw.githubusercontent.com/panzhou0419/STL-Viewer/main/STLView-1.3.apk) · [查看版本说明](https://github.com/panzhou0419/STL-Viewer/releases/tag/v1.3)
 
 ## 打开模型
 
-点「导入 STL」选择一个或多个文件。再次导入会把新模型追加到当前场景。也可以在 Android 文件管理器中点开 STL 文件，在「打开方式」中选择「形览 STL」。
+点「导入模型」选择一个或多个文件。再次导入会把新模型追加到当前场景。也可以在 Android 文件管理器中点开模型文件，在「打开方式」中选择「形览 STL」。
+
+## 支持的模型格式
+
+| 类别 | 格式与范围 |
+| --- | --- |
+| 3D 打印 | STL（文本和二进制）、3MF（网格、装配、重复实例、单位和包内组件引用） |
+| 网格与场景 | OBJ、PLY、OFF、glTF、GLB、3DS；FBX、DAE、DXF 等由 Assimp 尝试解析，兼容性取决于文件版本和内容 |
+| CAD 交换 | STEP / STP、IGES / IGS、BREP / BRP 的曲面或实体，导入时转换为三角网格 |
+
+每个主文件作为场景列表中的一项。对于带外部几何数据的 glTF，请在应用内同时选择 `.gltf` 和引用的 `.bin`。GLB 通常可以单独打开。所有解析都在设备上完成。
+
+查看器显示静态三角网格，使用场景配色。纹理、动画、切片参数、纯线稿和点云暂未支持。DWG、SolidWorks 等专有原生格式可先从原软件导出 STEP、3MF 或 STL。
 
 ## 视图操作
 
@@ -26,4 +38,6 @@
 | 查看装配或比较零件 | 在模型列表上方选择「原始位置」或「并排查看」 |
 | 单独查看某个模型 | 在模型列表里隐藏其他模型，点「显示」可恢复 |
 
-单个 STL 文件最大为 64 MiB，场景中所有模型合计最多支持 60 万个三角面。
+单个主模型文件最大为 64 MiB，场景中所有模型合计最多支持 60 万个三角面。
+
+离线解析库使用 assimpjs 0.0.10、occt-import-js 0.0.23 和 fflate 0.8.4。对应许可见 [assets/vendor](assets/vendor)。
